@@ -1,16 +1,20 @@
 import os
 from uuid import uuid4
 
+from ..contracts import MODELS
 from ..poke import PokeSession
 from .tabletop import Tabletop
 
 
+POKE_KEY_ENV = MODELS["poke-aurora"].env
+
+
 class Bench:
-    def __init__(self, factory=PokeSession):
-        self.sim = Tabletop()
+    def __init__(self, factory=PokeSession, *, assets=None):
+        self.sim = Tabletop(assets)
         self.factory = factory
         self.session = None
-        self.active = True
+        self.max_turns = 12
         self.reset(0)
 
     def close_session(self):
@@ -30,15 +34,16 @@ class Bench:
         self.version = uuid4().hex
         self.active = True
 
-    def step(self, mode, prompt):
-        if not self.active or self.turn >= 12:
+    def step(self, mode, prompt, *, api_key=None, provider_model=None):
+        if not self.active or self.turn >= self.max_turns:
             raise ValueError("Reset the scene to start a new run.")
         if mode not in ("script", "poke") or not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= 1024:
             raise ValueError("Choose a mode and enter a short instruction.")
         if self.mode and (mode, prompt) != (self.mode, self.prompt):
             raise ValueError("Reset before changing the task or mode.")
-        if mode == "poke" and not os.getenv("PLATFORM_API_KEY"):
-            raise ValueError("Set PLATFORM_API_KEY before starting the Playground.")
+        key = api_key or os.getenv(POKE_KEY_ENV)
+        if mode == "poke" and not self.session and not key:
+            raise ValueError(f"Set {POKE_KEY_ENV} before starting the Playground.")
         self.mode, self.prompt = mode, prompt
         try:
             if mode == "script":
@@ -48,13 +53,13 @@ class Bench:
                 actions = [target] * 18
             else:
                 if self.session is None:
-                    self.session = self.factory(os.environ["PLATFORM_API_KEY"], os.getenv("PLATFORM_MODEL")).__enter__()
+                    self.session = self.factory(key, provider_model or os.getenv("PLATFORM_MODEL")).__enter__()
                 actions = self.session.infer(prompt, self.frame["state"], self.frame["wrist"])
             self.frame = self.sim.tick(self.frame["checkpoint"], actions, self.seed)
             if self.session:
                 self.session.acknowledge(len(actions))
             self.turn += 1
-            if self.turn >= 12:
+            if self.turn >= self.max_turns:
                 self.stop()
         except Exception:
             self.active = False
@@ -72,7 +77,7 @@ class Bench:
         return {**{k: self.frame[k] for k in ("overview", "wrist", "frames", "placements")},
                 "turn": self.turn, "version": self.version, "active": self.active,
                 "seed": self.seed, "mode": self.mode, "prompt": self.prompt,
-                "configured": bool(os.getenv("PLATFORM_API_KEY"))}
+                "configured": bool(os.getenv(POKE_KEY_ENV))}
 
     def close(self):
         try:

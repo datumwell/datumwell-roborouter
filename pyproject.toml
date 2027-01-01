@@ -6,14 +6,19 @@ build-backend = "setuptools.build_meta"
 name = "roborouter"
 version = "0.1.0"
 description = "Run robotics policies through your own provider account"
+authors = [{ name = "Datumwell" }]
 requires-python = ">=3.12"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "licenses/*/LICENSE"]
 dependencies = ["msgpack>=1.1,<2", "websockets>=15,<16", "httpx>=0.28,<0.29", "pillow>=10"]
 
+[project.urls]
+Homepage = "https://github.com/datumwell/datumwell-roborouter"
+Organization = "https://datumwell.io"
+
 [project.optional-dependencies]
-playground = ["mujoco==3.3.7", "numpy", "scipy"]
+playground = ["mujoco==4.1.0", "numpy", "scipy"]
 
 [project.scripts]
 roborouter = "roborouter.__main__:main"
@@ -22,4 +27,4 @@ roborouter = "roborouter.__main__:main"
 include = ["roborouter*"]
 
 [tool.setuptools.package-data]
-"roborouter.playground" = ["*.html", "*.json"]
+"roborouter.playground" = ["*.html", "*.json", "*.png", "*.js", "*.css", "props/*.webp"]
